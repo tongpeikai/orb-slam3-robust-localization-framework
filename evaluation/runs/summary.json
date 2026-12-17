@@ -1,0 +1,32 @@
+{
+  "dataset": "TUM RGB-D freiburg1_desk",
+  "download_bytes": 344011403,
+  "associations": 596,
+  "build": "Release, ORB_SLAM3_HEADLESS=ON, -j1",
+  "baseline": {
+    "trajectory_pairs": 596,
+    "coverage": 1.0,
+    "ate_rmse_m": 0.0520143592,
+    "rpe_rmse_m": 0.00927545697,
+    "mean_tracking_s": 0.01096,
+    "keyframe_trajectory_rows": 140
+  },
+  "robust": {
+    "trajectory_pairs": 596,
+    "coverage": 1.0,
+    "ate_rmse_m": 0.0448844734,
+    "rpe_rmse_m": 0.00942301162,
+    "mean_tracking_s": 0.0083129,
+    "keyframe_trajectory_rows": 157,
+    "orb_samples_retained": 512,
+    "orb_extract_mean_ms": 4.16624123046875,
+    "rss_peak_kib": 551668,
+    "current_rss_kib": 549788
+  },
+  "fault_timestamp": {
+    "interval": [590, 593],
+    "rejected_events": 3,
+    "trajectory_rows": 593,
+    "crashed": false
+  }
+}

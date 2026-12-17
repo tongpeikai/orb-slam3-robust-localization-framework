@@ -1,0 +1,17 @@
+name: robust-localization-ci
+on: [push, pull_request]
+jobs:
+  module-smoke:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install minimal test dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake g++ libopencv-dev
+      - name: Configure
+        run: cmake -S tests -B build-tests -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build-tests -j2
+      - name: Test
+        run: ctest --test-dir build-tests --output-on-failure
+      - name: Python syntax checks
+        run: python3 -m py_compile tools/inject_tum_faults.py tools/trajectory_metrics.py
