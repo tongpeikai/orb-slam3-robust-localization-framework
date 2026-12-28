@@ -386,6 +386,9 @@ public:
     FailureDiagnostics mDiagnostics;
     KeyframeBackpressure mKeyframeBackpressure;
     double mLastRobustOrbMs = 0.0;
+    bool mRobustLossActive = false;
+    double mRobustLossStartStamp = 0.0;
+    unsigned int mRobustLossFrames = 0;
 };
 
 } //namespace ORB_SLAM

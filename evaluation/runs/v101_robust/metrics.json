@@ -1,0 +1,1 @@
+{"available":true,"estimate_frames":596,"gt_frames":2335,"expected_frames":596,"matched_pairs":596,"output_coverage":1.0,"gt_match_rate":0.2552462526766595,"duplicate_estimate_timestamps":0,"alignment":"first_matched_pose_se3_no_scale","rpe_definition":"consecutive_translation_rmse","ate_rmse":0.05864493975123759,"rpe_rmse":0.009423687902523941}

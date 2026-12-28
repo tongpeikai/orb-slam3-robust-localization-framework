@@ -14,4 +14,6 @@ jobs:
       - name: Test
         run: ctest --test-dir build-tests --output-on-failure
       - name: Python syntax checks
-        run: python3 -m py_compile tools/inject_tum_faults.py tools/trajectory_metrics.py
+        run: python3 -m py_compile tools/inject_tum_faults.py tools/trajectory_metrics.py tests/test_trajectory_metrics.py
+      - name: Trajectory metric boundary checks
+        run: python3 tests/test_trajectory_metrics.py

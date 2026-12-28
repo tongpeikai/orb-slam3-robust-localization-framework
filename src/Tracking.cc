@@ -1549,14 +1549,16 @@ Sophus::SE3f Tracking::GrabImageStereo(const cv::Mat &imRectLeft, const cv::Mat 
 
 Sophus::SE3f Tracking::GrabImageRGBD(const cv::Mat &imRGB,const cv::Mat &imD, const double &timestamp, string filename)
 {
-    if(mRobustQualityEnabled || mRobustBudgetEnabled) {
+    if(mRobustIntegrityEnabled) {
         FrameIntegrity integrity=mTimestampGuard.check(imRGB,imD,timestamp);
         if(!integrity.accepted) {
-            mDiagnostics.record(timestamp,"frame_rejected",integrity.reason,false);
+            if(mRobustDiagnosticsEnabled) mDiagnostics.record(timestamp,"frame_rejected",integrity.reason,false);
             // The public ORB-SLAM3 API has no optional-pose type. Do not call
             // Track() or append trajectory data; the caller must use diagnostics.
             return Sophus::SE3f();
         }
+        if(integrity.badInterval && mRobustDiagnosticsEnabled)
+            mDiagnostics.record(timestamp,"timestamp_warning",integrity.reason,false);
     }
     mImGray = imRGB;
     cv::Mat imDepth = imD;
@@ -1608,9 +1610,11 @@ Sophus::SE3f Tracking::GrabImageRGBD(const cv::Mat &imRGB,const cv::Mat &imD, co
 #ifdef REGISTER_TIMES
     vdORBExtract_ms.push_back(mCurrentFrame.mTimeORB_Ext);
 #endif
-    if(mRobustDiagnosticsEnabled) {
+    if(mRobustBudgetEnabled) {
         mLastRobustOrbMs=mCurrentFrame.mTimeORB_Ext;
-        mTelemetry.add("orb_extract",mLastRobustOrbMs);
+    }
+    if(mRobustDiagnosticsEnabled) {
+        mTelemetry.add("orb_extract",mCurrentFrame.mTimeORB_Ext);
     }
 
     Track();
@@ -2397,6 +2401,18 @@ void Tracking::Track()
         std::string event="tracking_state";
         if(mState==OK && mLastProcessedState!=OK) event="tracking_recovered";
         else if(mState==LOST || mState==RECENTLY_LOST) event="tracking_degraded";
+        const bool lostNow=(mState==LOST || mState==RECENTLY_LOST);
+        if(lostNow) {
+            if(!mRobustLossActive) { mRobustLossActive=true; mRobustLossStartStamp=mCurrentFrame.mTimeStamp; mRobustLossFrames=0; }
+            ++mRobustLossFrames;
+            const std::string evidence=mnMatchesInliers<30 ? "low_inliers" : (mCurrentFrame.N<100 ? "low_features" : "state_loss_only");
+            mDiagnostics.record(mCurrentFrame.mTimeStamp,"tracking_failure",evidence,mnMatchesInliers>=30 && mCurrentFrame.N>=100);
+        } else if(mRobustLossActive && mState==OK) {
+            mDiagnostics.record(mCurrentFrame.mTimeStamp,"relocalization_recovered",
+                                "lost_duration_s="+std::to_string(std::max(0.0,mCurrentFrame.mTimeStamp-mRobustLossStartStamp))+
+                                ";recovery_frames="+std::to_string(mRobustLossFrames),false);
+            mRobustLossActive=false; mRobustLossFrames=0;
+        }
         mDiagnostics.record(mCurrentFrame.mTimeStamp,event,
                             "state="+std::to_string((int)mState)+";inliers="+std::to_string(mnMatchesInliers),false);
         mTelemetry.add("tracking",std::chrono::duration_cast<std::chrono::duration<double,std::milli> >(std::chrono::steady_clock::now()-robustTrackStart).count());
@@ -3851,6 +3867,7 @@ bool Tracking::Relocalization()
 void Tracking::Reset(bool bLocMap)
 {
     Verbose::PrintMess("System Reseting", Verbose::VERBOSITY_NORMAL);
+    if(mRobustIntegrityEnabled) mTimestampGuard.reset();
 
     if(mpViewer)
     {
@@ -3912,6 +3929,7 @@ void Tracking::Reset(bool bLocMap)
 void Tracking::ResetActiveMap(bool bLocMap)
 {
     Verbose::PrintMess("Active map Reseting", Verbose::VERBOSITY_NORMAL);
+    if(mRobustIntegrityEnabled) mTimestampGuard.reset();
     if(mpViewer)
     {
         mpViewer->RequestStop();

@@ -1,85 +1,94 @@
 # ORB-SLAM3 Robust Localization Framework
 
-面向机器人、自动驾驶、视觉算法和 C++ 底层软件岗位的轻量化 ORB-SLAM3 二次开发项目。项目直接基于上游 ORB-SLAM3 源码，保留 GPLv3、原始算法和第三方归属，不训练模型、不依赖实体硬件，优先验证 RGB-D 路径。
+An engineering extension of [ORB-SLAM3](https://github.com/UZ-SLAMLab/ORB_SLAM3) for robust RGB-D localization. The upstream SLAM core, authorship, third-party code, and GPLv3 license are preserved. The upstream documentation is available in [README_UPSTREAM.md](README_UPSTREAM.md).
 
-## 上游来源与许可
-
-核心系统来源于 [UZ-SLAMLab/ORB_SLAM3](https://github.com/UZ-SLAMLab/ORB_SLAM3)。上游完整说明、作者、论文引用和版权信息保留在 [README_UPSTREAM.md](README_UPSTREAM.md)；本项目继续遵循 [GPLv3](LICENSE)。新增工程代码位于 `include/RobustLocalization.h`、`src/RobustLocalization.cc` 及相关 ORB-SLAM3 调用点。
-
-## 架构
+## Architecture
 
 ```text
-RGB-D input
-    │
-    ├─ FrameIntegrity / TimestampGuard ── rejected-frame diagnostics
-    ├─ ImageQualityGuard ── optional CLAHE ──┐
-    ├─ FeatureBudgetController ──────────────┼─ Tracking ── pose/trajectory
-    │                                        │       │
-    │                                        │       └─ keyframe backpressure
-    │                                        └─ ORBextractor (persistent instance)
-    └─ bounded RuntimeTelemetry + FailureDiagnostics
-                         │
-              CSV metrics / fault regression
+RGB-D frame
+    ├── FrameIntegrity / TimestampGuard ── rejected-frame events
+    ├── ImageQualityGuard ── conditional CLAHE ──┐
+    ├── FeatureBudgetController ─────────────────┼── Tracking ── trajectory
+    │                                            └── keyframe backpressure
+    ├── persistent ORBextractor
+    └── bounded RuntimeTelemetry + FailureDiagnostics ── CSV/JSON evaluation
 ```
 
-## 七项独立贡献
+## Contributions
 
-1. 自适应 ORB 特征预算：纹理、有效匹配、状态和 EWMA 延迟驱动，含上下限与滞回。
-2. 图像质量感知增强：亮度、对比度、Laplacian 方差和纹理评估，仅对适合的低对比度帧使用 CLAHE。
-3. 帧完整性与时间戳保护：空帧、尺寸、有限时间戳、重复/倒退、RGB-D 尺寸和异常间隔检查。
-4. 关键帧自适应背压：读取 LocalMapping 实际队列，高低水位和滞回，保留初始化及不稳定跟踪路径。
-5. 跟踪失败归因：初始化失败、退化、丢失、重定位恢复和输入拒绝事件输出 CSV。
-6. 有界运行时监控：固定容量并发缓冲，ORB/Tracking/LocalMapping 阶段耗时、P50/P95/P99、最大延迟和 RSS。
-7. 故障注入与轨迹回归：固定区间、在线亮度/模糊/遮挡/丢帧/重复帧/时间戳故障，SE(3) 对齐、ATE/RPE/覆盖率。
+1. Adaptive ORB feature budgeting using texture, inliers, tracking state, EWMA latency, bounds, and hysteresis without recreating the extractor.
+2. Image-quality assessment using brightness, contrast, Laplacian variance, and texture statistics with conditional CLAHE enhancement.
+3. RGB-D frame integrity and timestamp protection for empty input, dimensions, non-finite/repeated/reversed timestamps, and abnormal intervals.
+4. LocalMapping queue-aware keyframe backpressure with high/low watermarks, hysteresis, and initialization/recovery exceptions.
+5. Evidence-based tracking failure and recovery diagnostics, including observed state transitions, loss duration, and recovery frame count.
+6. Bounded, mutex-protected runtime telemetry with stage samples, P50/P95/P99, maximum latency, buffer capacity, and RSS.
+7. Deterministic online fault injection and trajectory regression with SE(3) alignment, no scale fitting, ATE, RPE, coverage, and GT match rate.
 
-全部功能默认关闭，使用 `ORBSLAM3_ROBUST=1` 启用。可用 `ORBSLAM3_ROBUST_DISABLE=quality,budget,integrity,backpressure,diagnostics` 做组件级消融。
+The robustness layer is disabled by default. Enable it with `ORBSLAM3_ROBUST=1`. Component ablations use `ORBSLAM3_ROBUST_DISABLE=quality,budget,integrity,backpressure,diagnostics`.
 
-## 真实量化结果
+## Quantitative validation
 
-数据为 TUM RGB-D `freiburg1_desk` 单序列，596 个 RGB-D 关联，下载压缩包 344,011,403 bytes。相同 Release headless 配置下：
+The primary validation uses one real TUM RGB-D `freiburg1_desk` sequence with 596 associated RGB-D frames. The downloaded archive was 344,011,403 bytes. These are engineering measurements from one run, not statistical claims.
 
-| 指标 | Baseline | Robust | 证据 |
+| Metric | Baseline | Robust | Definition |
 |---|---:|---:|---|
-| ATE RMSE，SE(3)，无尺度缩放 | 0.0520144 m | 0.0448845 m | `evaluation/runs/*/metrics.json` |
-| RPE RMSE | 0.00927546 m | 0.00942301 m | 同一评估脚本 |
-| 平均 Tracking 时间 | 0.01096 s | 0.0083129 s | `run.log` |
-| 轨迹覆盖率 | 1.000 | 1.000 | `trajectory_metrics.py` |
-| 峰值 RSS | — | 551,668 KiB | `runtime.csv` |
+| ATE RMSE | 0.0558559 m | 0.0586449 m | first-pose SE(3) alignment, no scale |
+| RPE RMSE | 0.00946068 m | 0.00942369 m | consecutive translation increments |
+| Output coverage | 1.000 | 1.000 | matched output pairs / expected input frames |
+| GT match rate | 0.255246 | 0.255246 | matched pairs / GT rows |
+| Mean tracking time | 0.0196509 s | 0.0140126 s | v1.0.1 RGB-D run logs |
+| Peak RSS | — | 546,004 KiB | v1.0.1 runtime telemetry |
 
-结果是单序列工程验证，不代表统计显著性或普适性能提升；完整原始结果见 [实验报告](EXPERIMENT_REPORT.md)。
+The v1.0.1 RPE result is retained as measured; Robust is slightly better on RPE but worse on ATE in this run. Raw artifacts are under `evaluation/runs/v101_*`; the consolidated record is [evaluation/runs/summary.json](evaluation/runs/summary.json).
 
-## 快速构建与运行
+## Build and run
+
+The supported lightweight path is headless RGB-D on Ubuntu/WSL2. Install standard dependencies when available:
 
 ```bash
-cmake -S . -B evaluation/build-headless -DCMAKE_BUILD_TYPE=Release \
-  -DORB_SLAM3_HEADLESS=ON \
-  -DORB_SLAM3_LOCAL_PREFIX=$PWD/evaluation/local-opencv \
-  -DORB_SLAM3_LOCAL_DEPS_PREFIX=$PWD/evaluation/local-deps
-cmake --build evaluation/build-headless --target rgbd_tum -j1
-scripts/run_rgbd_benchmark.sh evaluation/data/rgbd_dataset_freiburg1_desk
+sudo apt-get update
+sudo apt-get install -y build-essential cmake libopencv-dev libeigen3-dev libboost-serialization-dev zlib1g-dev
 ```
 
-需要已有 ORBvoc 词袋和 TUM RGB-D 数据。项目不在发布包中携带数据集、编译产物或本地依赖缓存。
+Build the included third-party components and the headless RGB-D target:
 
-## 测试与复现
+```bash
+cmake -S . -B evaluation/build-headless -DCMAKE_BUILD_TYPE=Release -DORB_SLAM3_HEADLESS=ON
+cmake --build evaluation/build-headless --target rgbd_tum -j2
+```
+
+Download the official ORB-SLAM3 vocabulary from the upstream release/source distribution, then extract it as `Vocabulary/ORBvoc.txt`:
+
+```bash
+tar -xzf Vocabulary/ORBvoc.txt.tar.gz -C Vocabulary
+```
+
+Run a sequence with diagnostics:
+
+```bash
+ORBSLAM3_ROBUST=1 ORBSLAM3_DIAGNOSTICS_DIR="$PWD/evaluation/runs/robust" \
+  Examples/RGB-D/rgbd_tum Vocabulary/ORBvoc.txt Examples/RGB-D/TUM1.yaml \
+  evaluation/data/rgbd_dataset_freiburg1_desk \
+  evaluation/data/rgbd_dataset_freiburg1_desk/associations.txt
+```
+
+## Tests and reproduction
 
 ```bash
 cmake -S . -B evaluation/build-tests -DORB_SLAM3_BUILD_TESTS=ON
-cmake --build evaluation/build-tests -j1
+cmake --build evaluation/build-tests -j2
 ctest --test-dir evaluation/build-tests --output-on-failure
 python3 -m py_compile tools/*.py
+scripts/run_rgbd_benchmark.sh evaluation/data/rgbd_dataset_freiburg1_desk
 scripts/run_fault_matrix.sh evaluation/data/rgbd_dataset_freiburg1_desk
 ```
 
-单元测试覆盖质量评估、时间戳拒绝、预算边界/滞回、背压滞回和有界分位数；[实验报告](EXPERIMENT_REPORT.md)记录真实 RGB-D baseline、Robust、故障和资源证据。
+The trajectory evaluator reports `output_coverage` over expected input frames separately from `gt_match_rate`. It rejects duplicate estimate timestamps from the matched set and reports empty/insufficient trajectories as unavailable.
 
-## 已知限制
+## Limitations
 
-本次主验收仅覆盖 RGB-D、headless、单个小型真实 TUM 序列；单目、双目、IMU、Viewer 和 ROS 未作为主验收范围。多线程 SLAM 不宣称完全确定性。CI 采用依赖精简的模块测试；完整本地构建使用 WSL2 用户本地依赖。
+The release acceptance scope is headless RGB-D on one small real TUM sequence. Monocular, stereo, IMU, ROS, and Viewer paths are not primary acceptance targets. Multi-threaded SLAM is not claimed to be bitwise deterministic. The reported metrics are not a complete scientific ablation study.
 
-## 文档
+## License and attribution
 
-- [架构说明](ARCHITECTURE_ROBUST.md)
-- [实验报告](EXPERIMENT_REPORT.md)
-- [变更记录](CHANGELOG_ROBUST.md)
-- [上游 README](README_UPSTREAM.md)
+ORB-SLAM3 and included upstream components remain under the official [GNU GPLv3 license](LICENSE). Copyright notices and original author attribution are retained in the source tree and [README_UPSTREAM.md](README_UPSTREAM.md).

@@ -21,6 +21,7 @@
 #include "System.h"
 #include "Converter.h"
 #include <thread>
+#include <chrono>
 #ifndef ORB_SLAM3_HEADLESS
 #include <pangolin/pangolin.h>
 #endif
@@ -523,9 +524,6 @@ void System::Shutdown()
 
     cout << "Shutdown" << endl;
 
-    if(const char* robustOut=std::getenv("ORBSLAM3_DIAGNOSTICS_DIR"))
-        mpTracker->WriteRobustDiagnostics(robustOut);
-
     mpLocalMapper->RequestFinish();
     mpLoopCloser->RequestFinish();
     /*if(mpViewer)
@@ -536,10 +534,13 @@ void System::Shutdown()
     }*/
 
     // Wait until all thread have effectively stopped
-    /*while(!mpLocalMapper->isFinished() || !mpLoopCloser->isFinished() || mpLoopCloser->isRunningGBA())
-    {
-        if(!mpLocalMapper->isFinished())
-            cout << "mpLocalMapper is not finished" << endl;*/
+    const auto finishDeadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
+    while((!mpLocalMapper->isFinished() || !mpLoopCloser->isFinished() || mpLoopCloser->isRunningGBA()) &&
+          std::chrono::steady_clock::now()<finishDeadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+
+    if(const char* robustOut=std::getenv("ORBSLAM3_DIAGNOSTICS_DIR"))
+        mpTracker->WriteRobustDiagnostics(robustOut);
         /*if(!mpLoopCloser->isFinished())
             cout << "mpLoopCloser is not finished" << endl;
         if(mpLoopCloser->isRunningGBA()){
