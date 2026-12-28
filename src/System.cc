@@ -1330,6 +1330,11 @@ int System::GetTrackingState()
     return mTrackingState;
 }
 
+bool System::IsLastFrameAccepted() const
+{
+    return mpTracker->IsLastFrameAccepted();
+}
+
 vector<MapPoint*> System::GetTrackedMapPoints()
 {
     unique_lock<mutex> lock(mMutexState);
@@ -1552,4 +1557,5 @@ string System::CalculateCheckSum(string filename, int type)
 }
 
 } //namespace ORB_SLAM
+
 

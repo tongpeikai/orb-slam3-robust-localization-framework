@@ -39,7 +39,7 @@ The primary validation uses one real TUM RGB-D `freiburg1_desk` sequence with 59
 | Mean tracking time | 0.0196509 s | 0.0140126 s | v1.0.1 RGB-D run logs |
 | Peak RSS | — | 546,004 KiB | v1.0.1 runtime telemetry |
 
-The v1.0.1 RPE result is retained as measured; Robust is slightly better on RPE but worse on ATE in this run. Raw artifacts are under `evaluation/runs/v101_*`; the consolidated record is [evaluation/runs/summary.json](evaluation/runs/summary.json).
+The v1.0.1 RPE result is retained as measured; Robust is slightly better on RPE but worse on ATE in this run. Raw artifacts are under `evaluation/runs/v101_*`; the consolidated record is [evaluation/runs/summary.json](evaluation/runs/summary.json). `telemetry_samples_retained` is the shared bounded buffer total; stage-specific fields report per-stage samples.
 
 ## Build and run
 
@@ -92,3 +92,4 @@ The release acceptance scope is headless RGB-D on one small real TUM sequence. M
 ## License and attribution
 
 ORB-SLAM3 and included upstream components remain under the official [GNU GPLv3 license](LICENSE). Copyright notices and original author attribution are retained in the source tree and [README_UPSTREAM.md](README_UPSTREAM.md).
+

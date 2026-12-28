@@ -26,10 +26,10 @@
     "rpe_rmse_m": 0.009423687903,
     "mean_tracking_s": 0.0140126,
     "keyframe_trajectory_rows": 151,
-    "orb_samples_retained": 512,
-    "tracking_samples": 234,
-    "local_mapping_samples": 45,
-    "orb_extract_samples": 233,
+    "telemetry_samples_retained": 512,
+    "tracking_stage_samples": 234,
+    "local_mapping_stage_samples": 45,
+    "orb_extract_stage_samples": 233,
     "rss_peak_kib": 546004,
     "current_rss_kib": 543168
   },
@@ -40,3 +40,4 @@
     "crashed": false
   }
 }
+
